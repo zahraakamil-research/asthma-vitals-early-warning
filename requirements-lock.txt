@@ -1,0 +1,16 @@
+# Exact versions of the Google Colab runtime used to run the published scripts (checked 28 Nov 2026).
+# Python 3.13.18, Linux x86_64. The revision analyses (scripts 07-11) ran on a CPU runtime; training (script 02)
+# ran on an NVIDIA L4 GPU runtime of the same Colab image, where the CUDA build of the same torch release is used.
+numpy==2.4.6
+pandas==2.2.3
+scipy==1.16.3
+scikit-learn==1.6.1
+torch==2.14.1
+torchaudio==2.11.0
+matplotlib==3.10.0
+pyarrow==23.0.1
+google-cloud-bigquery==3.47.0
+db-dtypes==1.9.0
+# CatBoost is not part of the Colab image; it was installed with "pip install catboost" before training, and its
+# version was not recorded at that time. The scripts 07-11 and the synthetic test do not use it.
+catboost

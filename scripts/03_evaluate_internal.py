@@ -61,10 +61,12 @@ for tier, t in C.THRESHOLDS.items():
     for k, v in est.items():
         print(f'  {k:22s} {v:.3f} ({ci[k][0]:.3f}-{ci[k][1]:.3f})')
 
-# Table 6 (A): fusion ablation - GINA warning tier at the current hour, Conformer, and the more severe of the two
+# Table 6 (A): ablation on evaluated windows. The rule counts at its warning level (urgent rule hours are in-episode and
+# excluded); 'Fused, warning or higher' = rule warning or Conformer >= 0.30; the 0.47 row adds rule warnings to
+# Conformer urgent alarms (scripts/08_timing_fusion_workflow.py gives every level and the full-workflow replay)
 rule = gina_warning_tier(X_te[flag_te == 0][:, -1])
 for n, a in [('GINA rule (warning tier) alone', rule), ('Conformer alone (0.47)', p >= 0.47),
-             ('Fusion (0.47)', rule | (p >= 0.47)), ('Fusion (0.30)', rule | (p >= 0.30))]:
+             ('Rule warning or Conformer urgent (0.47)', rule | (p >= 0.47)), ('Fused, warning or higher (0.30)', rule | (p >= 0.30))]:
     e = E.event_metrics(a, flag_te, seg, onset)
     print(f'{n:32s} | episode recall {e["event_recall"]:.3f} | alarm precision {e["alarm_precision"]:.3f} | '
           f'episode F1 {e["event_f1"]:.3f} | false alarms/day {e["false_alarms_per_day"]:.2f}')

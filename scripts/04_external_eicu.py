@@ -45,7 +45,7 @@ for t_name, t in C.THRESHOLDS.items():
     h = E.hour_metrics(y, p, t)
     print(f'{t_name} {t}: ' + ' | '.join(f'{k} {v:.3f}' for k, v in h.items()))
 for n, al in [('GINA rule (warning tier) alone', rule), ('Conformer alone (0.47)', p >= 0.47),
-              ('Fusion (0.47)', rule | (p >= 0.47)), ('Conformer alone (0.30)', p >= 0.30), ('Fusion (0.30)', rule | (p >= 0.30))]:
+              ('Rule warning or Conformer urgent (0.47)', rule | (p >= 0.47)), ('Conformer alone (0.30)', p >= 0.30), ('Fused, warning or higher (0.30)', rule | (p >= 0.30))]:
     r = E.event_metrics(al, e['flag'], seg, onset); lo_, hi_ = E.wilson_ci(r['detected'], r['episodes'])
     print(f'{n:32s} | detected {r["detected"]}/{r["episodes"]} recall {r["event_recall"]:.3f} (Wilson {lo_:.2f}-{hi_:.2f}) | '
           f'alarm precision {r["alarm_precision"]:.3f} | episode F1 {r["event_f1"]:.3f} | false alarms/day {r["false_alarms_per_day"]:.2f}')
@@ -58,10 +58,9 @@ for tag, q in [('raw', p), ('Platt', platt(p))]:
     c = E.calibration(y, q)
     print(f'eICU {tag:5s} | Brier {c["brier"]:.3f} | mean {c["mean_pred"]:.3f} vs observed {c["observed"]:.3f}')
 
-# alarm burden of the instantaneous rule on all asthma stays (all ages), raw hourly values
-vr = pd.read_csv(f'{C.EICU_RAW}/vitalPeriodic.csv.gz', usecols=['patientunitstayid', 'observationoffset', 'heartrate', 'respiration', 'sao2'])
-vr = vr[vr.patientunitstayid.isin(ast.patientunitstayid)]
-vr['hour'] = vr.observationoffset // 60
-hh = vr.groupby(['patientunitstayid', 'hour'])[DE.COLS].mean().dropna(subset=['respiration', 'sao2']).reset_index()
+# alarm burden of the instantaneous rule on all asthma stays (all ages), same hourly pipeline as MIMIC-IV:
+# implausible values removed before averaging, hours without SpO2 or RR kept as unavailable (revised Table 8;
+# scripts/10_alarm_burden.py adds the held-alert analysis)
+hh = DE.hourly(ast)
 hh['age'] = hh.patientunitstayid.map(pt.set_index('patientunitstayid').age_n)
-print(alarm_burden(hh, 'patientunitstayid', 'sao2', 'respiration', 'age', 'heartrate').round(2))
+print(alarm_burden(hh.rename(columns={'hour': 'h'}), 'patientunitstayid', 'sao2', 'respiration', 'age').round(2))

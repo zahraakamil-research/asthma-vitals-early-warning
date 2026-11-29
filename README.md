@@ -51,7 +51,39 @@ scripts/03_evaluate_internal.py         Tables 3-7, Section 4.6
 scripts/04_external_eicu.py             Section 4.9, Table 9, eICU part of Table 8
 scripts/05_rule_latency_cohort.py       Table 2, Fig. 2 counts, Table 8, Section 4.10
 scripts/06_explain_and_figures.py       Section 4.7, Figs. 3-5
+scripts/07_staged_counts.py             Table 2 staged counts, patient-level age, eICU column
+scripts/08_timing_fusion_workflow.py    alarm timing, fusion level mapping (Table 6), full-workflow replay
+scripts/09_external_counts.py           Table 9 from unrounded counts (contingency and alarm counts)
+scripts/10_alarm_burden.py              Table 8 with the unavailable category and held-alert analysis
+scripts/11_sensitivity.py               cohort coding, carried-forward outcomes, sensitivity analyses
+scripts/12_seed_and_ensemble.py         seed sensitivity (Conformer, CatBoost) and ensemble vs base model
+scripts/13_simple_comparators.py        logistic (last value, trend, distance) and NEWS2-style comparators
+tests/test_synthetic_timeline.py        synthetic timeline with expected results (no restricted data)
+requirements-lock.txt                   package versions of the Colab runtime
 ```
+
+## From cohort extraction to each table
+
+| Paper item | Script | Main functions |
+|---|---|---|
+| Cohort query, hourly binning, plausibility filter | 01 | `data_mimic.HOURLY_SQL`, `query_hourly` |
+| Windows, labels, exclusions, forward fill | 01 | `data_mimic.stay_windows`, `build_windows` |
+| Patient split | 01 | `data_mimic.split_patients` (seed 42) |
+| Fig. 2, Table 2 | 05, 07 | staged counts, cohort characteristics |
+| Model and baseline settings, training, checkpoint selection | 02 | `models.py`, `train.train_two_stage` (early stopping on validation AUC), `load_ensemble` (epochs 3-5), `train_catboost` |
+| Thresholds, Tables 3-7 | 03, 13 | `evaluate.pick_thresholds`, `event_metrics`, `bootstrap_counts` |
+| Calibration (Section 4.6) | 03 | `evaluate.fit_platt` (validation data only), `calibration` |
+| Alarm matching (Section 3.10) | 03, 08 | `evaluate.timeline`, `_segment_events`, `event_metrics` |
+| Table 8 | 04, 05, 10 | `gina_rule.alarm_burden` |
+| Table 9, Section 4.9 | 04, 09 | frozen ensemble on eICU, patient-level bootstrap |
+| Section 4.7, Figs. 3-5 | 06 | `explain.attribution`, `overall_share`, `per_window_share` |
+| Sensitivity and seed analyses | 11, 12 | measured targets, input gap, ventilation, ICD-9 493.2, seeds |
+
+**Time binning and imputation are causal.** `hr_idx` is the whole number of hours since ICU admission (BigQuery `TIMESTAMP_DIFF(charttime, intime, HOUR)`). The aggregate of hour h therefore covers [h, h + 1) and is available at the end of that hour. Gaps are filled only with the last earlier value, for at most two hours. A window ending at hour e is scored at the end of hour e. It uses hours e-11 to e, and its target is hours e+1 and e+2.
+
+## Synthetic check
+
+`python tests/test_synthetic_timeline.py` builds two artificial stays. It checks the expected window end times, labels, gap handling, onset positions, alarm runs, lead times and false alarms, and it needs no PhysioNet data.
 
 ## How to run (Google Colab)
 
@@ -75,6 +107,14 @@ from google.colab import auth; auth.authenticate_user()   # BigQuery sign-in mus
 %run scripts/04_external_eicu.py
 %run scripts/05_rule_latency_cohort.py
 %run scripts/06_explain_and_figures.py
+# revision analyses
+%run scripts/07_staged_counts.py
+%run scripts/08_timing_fusion_workflow.py
+%run scripts/09_external_counts.py
+%run scripts/10_alarm_burden.py
+%run scripts/11_sensitivity.py
+%run scripts/12_seed_and_ensemble.py
+%run scripts/13_simple_comparators.py
 ```
 
 All derived files are written to `config.WORK` on your own Google Drive.
@@ -93,11 +133,11 @@ All derived files are written to `config.WORK` on your own Google Drive.
 | Training | weighted BCE (pos_weight 47.8), Adam 1e-3, batch 512, ≤ 100 epochs, early stopping (patience 10) on validation AUC; then focal loss (α 0.8, γ 2), Adam 1e-4, 10 epochs; ensemble of fine-tuning epochs 3–5 |
 | Thresholds | warning = max F1 with recall ≥ 0.80; urgent = lowest threshold with accuracy ≥ 0.95 (validation only) |
 | Episode evaluation | 6 h look-back; an alarm is a run of consecutive alarm hours |
-| Uncertainty | patient-level bootstrap with 2,000 resamples (stay-level in eICU); Wilson interval for eICU episode recall |
+| Uncertainty | patient-level bootstrap with 2,000 resamples, also in eICU (stays linked by `uniquepid`); Wilson intervals reported for comparison |
 
 ## Environment
 
-The study used Python 3.13, PyTorch 2.14, torchaudio 2.11, scikit-learn 1.6, NumPy 2.4, pandas 2.2 and CatBoost, on Google Colab with an NVIDIA L4 GPU. GPU training is not bit-for-bit deterministic, so retrained models may differ slightly in the last decimal places.
+Package versions of the Colab runtime are listed in `requirements-lock.txt`. The study used Python 3.13, PyTorch 2.14, torchaudio 2.11, scikit-learn 1.6, NumPy 2.4, pandas 2.2 and CatBoost, on Google Colab with an NVIDIA L4 GPU. GPU training is not bit-for-bit deterministic, so retrained models may differ slightly in the last decimal places.
 
 ## Reproducibility note
 
@@ -112,6 +152,11 @@ The study was carried out interactively in Colab notebooks. This repository reor
 - age.
 
 The standardisation constants were computed once at an early development stage. They are published in `config.py` exactly as used by the model.
+
+## Versions
+
+- Earlier commits: code as first submitted.
+- v1.1.0: revision. Adds scripts 07-13, the synthetic test and the lockfile. It also corrects patient-level age in Table 2, the eICU alarm-burden pipeline in Table 8 and the fusion row labels.
 
 ## License
 

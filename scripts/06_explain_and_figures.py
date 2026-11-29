@@ -23,7 +23,8 @@ names = ['HR', 'RR', 'SpO2', 'Age']
 pos = np.where(yt == 1)[0]
 print('all episodes:', dict(zip(names, X_.overall_share(X_.attribution(members, xt, at, pos)).round(1))))
 
-# prespecified groups at the urgent threshold: detected, missed, random false alarms of the same size (seed 42)
+# prespecified groups at the urgent threshold, formed from the score of the positive window (one hour before onset),
+# not from six-hour alarm matching: detected (>= 0.47), missed (< 0.47), random false-positive windows (seed 42)
 neg = np.where(yt == 0)[0]
 groups = {'Detected': pos[p[pos] >= 0.47], 'Missed': pos[p[pos] < 0.47],
           'False alarms': np.random.default_rng(C.SEED).choice(neg[p[neg] >= 0.47], len(pos), replace=False)}
@@ -126,8 +127,8 @@ fig.savefig(f'{C.OUT_DIR}/fig4_cases.png', dpi=600, bbox_inches='tight', pad_inc
 
 # Fig. 5: mean per-window attribution share by group
 fig, ax = plt.subplots(figsize=(3.2, 2.25)); yb = np.arange(4); h = 0.26
-labels = {'Detected': f'Detected episodes (n = {len(groups["Detected"])})', 'Missed': f'Missed episodes (n = {len(groups["Missed"])})',
-          'False alarms': f'False alarms (n = {len(groups["False alarms"]):,})'}
+labels = {'Detected': f'Detected windows (n = {len(groups["Detected"])})', 'Missed': f'Missed windows (n = {len(groups["Missed"])})',
+          'False alarms': f'False-positive windows (n = {len(groups["False alarms"]):,})'}
 order = [1, 2, 0, 3]                                           # RR, SpO2, HR, Age
 for i, (g, col) in enumerate(zip(groups, ['#2166ac', '#d6604d', '#f4a582'])):
     vals = shares[g][order]; ax.barh(yb + (i - 1) * h, vals, h, color=col, label=labels[g])

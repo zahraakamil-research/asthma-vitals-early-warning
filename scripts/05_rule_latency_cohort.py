@@ -48,7 +48,8 @@ cohort = bq.query(f"""SELECT i.subject_id, i.stay_id, i.los, ad.hospital_expire_
 rows = {}
 for s in ['train', 'val', 'test']:
     ids = set(np.unique(d['subject'][d['split'] == s])); c = cohort[cohort.subject_id.isin(ids)]
-    m = (d['split'] == s) & (d['flag'] == 0); ag = d['age'][d['split'] == s]; xl = d['X'][m][:, -1]
+    m = (d['split'] == s) & (d['flag'] == 0); xl = d['X'][m][:, -1]
+    _, first = np.unique(d['subject'][d['split'] == s], return_index=True); ag = d['age'][d['split'] == s][first]   # one age per patient
     rows[s] = {'patients': len(ids), 'age, median (IQR)': f'{np.median(ag):.0f} ({np.percentile(ag, 25):.0f}-{np.percentile(ag, 75):.0f})',
                'female, %': f'{(c.drop_duplicates("subject_id").gender == "F").mean() * 100:.1f}',
                'ICU stays': c.stay_id.nunique(), 'ICU length of stay, days': f'{c.los.median():.1f}',
